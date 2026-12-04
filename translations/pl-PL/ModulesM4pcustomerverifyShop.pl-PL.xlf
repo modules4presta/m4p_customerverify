@@ -2,22 +2,6 @@
 <xliff xmlns="urn:oasis:names:tc:xliff:document:1.2" version="1.2">
   <file original="module" source-language="en-US" target-language="pl-PL" datatype="plaintext">
     <body>
-      <trans-unit id="51bdfc4588e299668d9478a2293e7eff">
-        <source>Account type</source>
-        <target>Rodzaj konta</target>
-      </trans-unit>
-      <trans-unit id="74680dc2a8bec47ca390bc6643874054">
-        <source>Private person</source>
-        <target>Osoba prywatna</target>
-      </trans-unit>
-      <trans-unit id="f5e7296ab5f74d40e583cd61c676ac28">
-        <source>Company (regular prices until the account is approved)</source>
-        <target>Firma (ceny standardowe do czasu akceptacji konta)</target>
-      </trans-unit>
-      <trans-unit id="1c76cbfe21c6f44c1d1e59d54f3e4420">
-        <source>Company</source>
-        <target>Firma</target>
-      </trans-unit>
       <trans-unit id="c281f92b77ba329f692077d23636f5c9">
         <source>Company name</source>
         <target>Nazwa firmy</target>
@@ -26,21 +10,9 @@
         <source>NIP or EU VAT number</source>
         <target>NIP lub numer VAT UE</target>
       </trans-unit>
-      <trans-unit id="6e133729aa239694b0be48cc43cdae02">
-        <source>Enter the company name.</source>
-        <target>Wpisz nazwę firmy.</target>
-      </trans-unit>
       <trans-unit id="b26441fe1e2cfd6081b10f10d75ce95e">
         <source>The company name contains characters that are not allowed.</source>
         <target>Nazwa firmy zawiera niedozwolone znaki.</target>
-      </trans-unit>
-      <trans-unit id="e51574232eecb6c530e902a004b0321b">
-        <source>Enter the NIP or the EU VAT number of the company.</source>
-        <target>Wpisz NIP lub numer VAT UE firmy.</target>
-      </trans-unit>
-      <trans-unit id="f4e73b93a19b73a061348587e2028989">
-        <source>This NIP is not valid. Check the digits.</source>
-        <target>Ten NIP jest nieprawidłowy. Sprawdź cyfry.</target>
       </trans-unit>
       <trans-unit id="74de4072128a4600f4d97f2a3f91e6bb">
         <source>Enter a 10-digit NIP or an EU VAT number with the country code, e.g. DE123456789.</source>
@@ -54,13 +26,25 @@
         <source>Your account has been registered and is waiting for an administrator to approve it. You will get an e-mail with a link to sign in once it is active.</source>
         <target>Twoje konto zostało zarejestrowane i czeka na zatwierdzenie przez administratora. Gdy konto będzie aktywne, dostaniesz e-mail z linkiem do logowania.</target>
       </trans-unit>
-      <trans-unit id="35a55f9647ef64f344591ea95e5d77db">
-        <source>Your account is active. We have received your company account request – once it is approved, you will get an e-mail and see company prices.</source>
-        <target>Konto jest aktywne. Wniosek o konto firmowe został przyjęty – po akceptacji dostaniesz e-mail i zobaczysz ceny dla firm.</target>
+      <trans-unit id="200ca27b36f1196133e9fe768efa9a98">
+        <source>Enter the company name</source>
+        <target state="final">Wpisz nazwę firmy</target>
       </trans-unit>
-      <trans-unit id="1d5bc25ae7f63546a5d7ef44975d52bb">
-        <source>Your company account has been approved and its price list updated.</source>
-        <target>Twoje konto firmowe zostało zaakceptowane, a jego cennik zaktualizowany.</target>
+      <trans-unit id="ffb497cecb84e611903378d6d4799912">
+        <source>Enter the company NIP</source>
+        <target state="final">Wpisz NIP firmy</target>
+      </trans-unit>
+      <trans-unit id="aa051b5f6510d2a0ce05a70d01477c61">
+        <source>This NIP is invalid – check the digits</source>
+        <target state="final">Ten NIP jest nieprawidłowy – sprawdź cyfry</target>
+      </trans-unit>
+      <trans-unit id="a64fbea40fdf5f6aa6cff05ca387e351">
+        <source>We did not find a company with this NIP in GUS. Check the number</source>
+        <target state="final">Nie znaleźliśmy firmy z tym NIP-em w GUS. Sprawdź numer</target>
+      </trans-unit>
+      <trans-unit id="e16aa4b9b185202314122eefeb4a4ff1">
+        <source>Choose who the account is for</source>
+        <target state="final">Wybierz, dla kogo jest konto</target>
       </trans-unit>
     </body>
   </file>
