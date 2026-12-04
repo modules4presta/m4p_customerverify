@@ -33,22 +33,62 @@
     return inner;
   }
 
-  function show(notices) {
-    if (!notices.length) {
-      return;
+  var SVG = 'http://www.w3.org/2000/svg';
+
+  // Success icon from the theme's sprite when it has one; Bootstrap themes show the alert without it.
+  function icon() {
+    if (!document.getElementById('i-circle-check')) {
+      return null;
     }
-    var article = document.createElement('article');
-    article.className = 'alert alert-success m4p-cv-notice';
-    article.setAttribute('role', 'alert');
-    article.setAttribute('data-alert', 'success');
-    var list = document.createElement('ul');
-    notices.forEach(function (text) {
-      var item = document.createElement('li');
-      item.textContent = text;
-      list.appendChild(item);
-    });
-    article.appendChild(list);
-    place(article);
+    var svg = document.createElementNS(SVG, 'svg');
+    svg.setAttribute('class', 'm4p-icon m4p-msg__icon');
+    svg.setAttribute('width', '20');
+    svg.setAttribute('height', '20');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    var use = document.createElementNS(SVG, 'use');
+    use.setAttribute('href', '#i-circle-check');
+    svg.appendChild(use);
+
+    return svg;
+  }
+
+  function paragraph(className, text) {
+    var p = document.createElement('p');
+    p.className = className;
+    p.textContent = text;
+
+    return p;
+  }
+
+  function notice(data) {
+    var box = document.createElement('div');
+    box.className = 'alert alert-success m4p-msg m4p-msg--success m4p-cv-notice';
+    box.setAttribute('role', 'status');
+    var svg = icon();
+    if (svg) {
+      box.appendChild(svg);
+    }
+    var body = document.createElement('div');
+    body.className = 'm4p-msg__body';
+    if (data.title) {
+      body.appendChild(paragraph('m4p-msg__title', data.title));
+    }
+    if (data.text) {
+      body.appendChild(paragraph('m4p-msg__text', data.text));
+    }
+    box.appendChild(body);
+
+    return box;
+  }
+
+  function show(notices) {
+    for (var i = notices.length - 1; i >= 0; i--) {
+      if (notices[i] && (notices[i].title || notices[i].text)) {
+        place(notice(notices[i]));
+      }
+    }
   }
 
   function load() {

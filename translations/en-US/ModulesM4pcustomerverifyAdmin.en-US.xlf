@@ -74,10 +74,6 @@
         <source>Account active before approval</source>
         <target>Account active before approval</target>
       </trans-unit>
-      <trans-unit id="e13b54ca17b93d03d8720fdbde4db6c5">
-        <source>On: the customer can sign in and shop right after registering, with the default customer group. Approval only changes the group. Off: the account stays inactive until approved.</source>
-        <target>On: the customer can sign in and shop right after registering, with the default customer group. Approval only changes the group. Off: the account stays inactive until approved.</target>
-      </trans-unit>
       <trans-unit id="50591f3a7abc78072eb72dfc9a5aff69">
         <source>Group after approval</source>
         <target>Group after approval</target>
@@ -141,6 +137,146 @@
       <trans-unit id="d98ac12774fca5c3cbaffe276840c55f">
         <source>Reject</source>
         <target>Reject</target>
+      </trans-unit>
+      <trans-unit id="0a3e792930918b13b5b87a83d33bc4d4">
+        <source>On: the customer can sign in and shop right after registering, with the group of a company account until approval. Approval only changes the group. Off: the account stays inactive until approved.</source>
+        <target state="final">On: the customer can sign in and shop right after registering, with the group of a company account until approval. Approval only changes the group. Off: the account stays inactive until approved.</target>
+      </trans-unit>
+      <trans-unit id="72d592c3b2eb89a25f74ceff5b049630">
+        <source>Choose the registration groups from the list.</source>
+        <target state="final">Choose the registration groups from the list.</target>
+      </trans-unit>
+      <trans-unit id="c8aaf3313c009edd73fe0056f502fd1d">
+        <source>Default customer group of the shop</source>
+        <target state="final">Default customer group of the shop</target>
+      </trans-unit>
+      <trans-unit id="82145ffef7cde5ceabd8d64dac19522d">
+        <source>Account type on the registration form</source>
+        <target state="final">Account type on the registration form</target>
+      </trans-unit>
+      <trans-unit id="65617cca286655babebea8bb3afd693c">
+        <source>Used when "Only company accounts" is on. A private account works right away and is not queued.</source>
+        <target state="final">Used when "Only company accounts" is on. A private account works right away and is not queued.</target>
+      </trans-unit>
+      <trans-unit id="e620e209361740d568d0436a9b9e5133">
+        <source>Accounts customers can create</source>
+        <target state="final">Accounts customers can create</target>
+      </trans-unit>
+      <trans-unit id="9436e0f36165fd4498f6f50dfcc39b9e">
+        <source>Company and private – the customer chooses</source>
+        <target state="final">Company and private – the customer chooses</target>
+      </trans-unit>
+      <trans-unit id="12f80510ea0d25745ad539dbb7b80af9">
+        <source>Company only</source>
+        <target state="final">Company only</target>
+      </trans-unit>
+      <trans-unit id="1c316d48d146a7f68e99a9ac67110097">
+        <source>Private only</source>
+        <target state="final">Private only</target>
+      </trans-unit>
+      <trans-unit id="aed7b73c8e6de9914ef342d19d2c9078">
+        <source>Selected when the form opens</source>
+        <target state="final">Selected when the form opens</target>
+      </trans-unit>
+      <trans-unit id="969e3531f15b1a694d3a4a4df7434c46">
+        <source>By the sales model (M4P – Shared settings)</source>
+        <target state="final">By the sales model (M4P – Shared settings)</target>
+      </trans-unit>
+      <trans-unit id="1c76cbfe21c6f44c1d1e59d54f3e4420">
+        <source>Company</source>
+        <target state="final">Company</target>
+      </trans-unit>
+      <trans-unit id="74680dc2a8bec47ca390bc6643874054">
+        <source>Private person</source>
+        <target state="final">Private person</target>
+      </trans-unit>
+      <trans-unit id="0f3f52923a00d5fc1ddbbe07ada8f6c8">
+        <source>Group of a company account until approval</source>
+        <target state="final">Group of a company account until approval</target>
+      </trans-unit>
+      <trans-unit id="3014e7d75630774068696ef395864c04">
+        <source>Prices the company sees before approval. Approval sets the "Group after approval". Net or gross prices follow the group setting in Customers &gt; Groups.</source>
+        <target state="final">Prices the company sees before approval. Approval sets the "Group after approval". Net or gross prices follow the group setting in Customers &gt; Groups.</target>
+      </trans-unit>
+      <trans-unit id="e62187850ac04440823b32082136b1fd">
+        <source>Group of private accounts</source>
+        <target state="final">Group of private accounts</target>
+      </trans-unit>
+      <trans-unit id="7245d6c3fce011252908ca1ac74ad8fe">
+        <source>Accept only companies registered in GUS</source>
+        <target state="final">Accept only companies registered in GUS</target>
+      </trans-unit>
+      <trans-unit id="07e6ab45128796e0b5903e63e47c7a2d">
+        <source>Works when the "GUS company lookup" module is enabled with a key for the production database. When GUS does not respond, the account is created.</source>
+        <target state="final">Works when the "GUS company lookup" module is enabled with a key for the production database. When GUS does not respond, the account is created.</target>
+      </trans-unit>
+      <trans-unit id="e9b38161ced1c508b2d41c6f20a54655">
+        <source>Question above the choice</source>
+        <target state="final">Question above the choice</target>
+      </trans-unit>
+      <trans-unit id="ab6d6d9df31746e68790dba849b27df2">
+        <source>Company – name of the option</source>
+        <target state="final">Company – name of the option</target>
+      </trans-unit>
+      <trans-unit id="3954181e40af4515f165408999ea7586">
+        <source>Company – line under the name</source>
+        <target state="final">Company – line under the name</target>
+      </trans-unit>
+      <trans-unit id="cad99e77d93f70fc1b368e7cfd6881a9">
+        <source>Company – hint under the e-mail</source>
+        <target state="final">Company – hint under the e-mail</target>
+      </trans-unit>
+      <trans-unit id="5ed18fd198aef05d6bc5c3d64518c2c5">
+        <source>Company – button</source>
+        <target state="final">Company – button</target>
+      </trans-unit>
+      <trans-unit id="eebfd8847f20378743e28de25efc6f68">
+        <source>Private – name of the option</source>
+        <target state="final">Private – name of the option</target>
+      </trans-unit>
+      <trans-unit id="3603abe9613ad2db31b6d5197d35ddf3">
+        <source>Private – line under the name</source>
+        <target state="final">Private – line under the name</target>
+      </trans-unit>
+      <trans-unit id="c3427dce477e99fb5a6f4cb76e156218">
+        <source>Private – hint under the e-mail</source>
+        <target state="final">Private – hint under the e-mail</target>
+      </trans-unit>
+      <trans-unit id="b26d6d79f446730eef75fa29778c70d1">
+        <source>Private – button</source>
+        <target state="final">Private – button</target>
+      </trans-unit>
+      <trans-unit id="7aa9c08f8a09a89244d660fc044c8789">
+        <source>After a company registers – title</source>
+        <target state="final">After a company registers – title</target>
+      </trans-unit>
+      <trans-unit id="52e262497b06aa8354e3e8b235ad54b5">
+        <source>After a company registers – sentence</source>
+        <target state="final">After a company registers – sentence</target>
+      </trans-unit>
+      <trans-unit id="19110fc0e985cd0b18f33fc73d8174ff">
+        <source>After approval – title</source>
+        <target state="final">After approval – title</target>
+      </trans-unit>
+      <trans-unit id="a8efcb09f3c194d754b31664cbf3c4bb">
+        <source>After approval – sentence</source>
+        <target state="final">After approval – sentence</target>
+      </trans-unit>
+      <trans-unit id="8df5143a909de7afa596df3f857ee5a9">
+        <source>After a private person registers – title</source>
+        <target state="final">After a private person registers – title</target>
+      </trans-unit>
+      <trans-unit id="939fb4a06343ececbc188e8612a20cf7">
+        <source>After a private person registers – sentence</source>
+        <target state="final">After a private person registers – sentence</target>
+      </trans-unit>
+      <trans-unit id="f607529d9bea190a781cb097308b1dd9">
+        <source>Texts of the account type choice and notices</source>
+        <target state="final">Texts of the account type choice and notices</target>
+      </trans-unit>
+      <trans-unit id="24c9ef03c3f5035a00ccc8a5848b88fe">
+        <source>The notices are shown once at the top of the home page. In them {company}, {nip} and {email} are replaced with the customer's company name, NIP and e-mail.</source>
+        <target state="final">The notices are shown once at the top of the home page. In them {company}, {nip} and {email} are replaced with the customer's company name, NIP and e-mail.</target>
       </trans-unit>
     </body>
   </file>

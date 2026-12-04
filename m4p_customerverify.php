@@ -14,6 +14,8 @@ if (!defined('_PS_VERSION_')) {
     exit;
 }
 
+require_once __DIR__ . '/classes/M4pCustomerVerifyAccountTypes.php';
+
 class M4p_CustomerVerify extends Module
 {
     public const CFG_ENABLED = 'M4P_CV_ENABLED';
@@ -22,21 +24,25 @@ class M4p_CustomerVerify extends Module
     public const CFG_GROUP = 'M4P_CV_GROUP';
     public const CFG_GROUP_ONLY = 'M4P_CV_GROUP_ONLY';
     public const CFG_KEEP_ACTIVE = 'M4P_CV_KEEP_ACTIVE';
-    public const FIELD_BUSINESS = 'm4p_cv_business';
+    public const FIELD_ACCOUNT_TYPE = 'account_type';
     public const FIELD_COMPANY = 'company';
     public const FIELD_TAX_NUMBER = 'siret';
     public const NOTICE_REQUEST = 'request';
     public const NOTICE_PRICE_LIST = 'price_list';
+    public const NOTICE_PRIVATE = 'private';
     public const ADMIN_CONTROLLER = 'AdminM4pCustomerVerify';
 
     /** @var array<int, bool> customer id => account was inactive before the update being saved */
     private $wasInactive = [];
 
+    /** @var array<string, FormField> company and tax number fields of the registration form being built */
+    private $companyFields = [];
+
     public function __construct()
     {
         $this->name = 'm4p_customerverify';
         $this->tab = 'administration';
-        $this->version = '1.3.0';
+        $this->version = '2.0.0';
         $this->author = 'Modules4Presta';
         $this->need_instance = 0;
         $this->bootstrap = true;
@@ -66,6 +72,7 @@ class M4p_CustomerVerify extends Module
         Configuration::updateValue(self::CFG_KEEP_ACTIVE, 0);
 
         return parent::install()
+            && M4pCustomerVerifyAccountTypes::installSettings()
             && $this->installDb()
             && $this->registerHook('actionCustomerAccountAdd')
             && $this->registerHook('actionObjectCustomerUpdateBefore')
@@ -83,6 +90,7 @@ class M4p_CustomerVerify extends Module
         Configuration::deleteByName(self::CFG_GROUP);
         Configuration::deleteByName(self::CFG_GROUP_ONLY);
         Configuration::deleteByName(self::CFG_KEEP_ACTIVE);
+        M4pCustomerVerifyAccountTypes::deleteSettings();
 
         return $this->uninstallDb() && parent::uninstall();
     }
@@ -133,68 +141,110 @@ class M4p_CustomerVerify extends Module
     }
 
     /**
-     * Adds the account type choice and the company fields to the registration form only; checkout and the
-     * identity page keep their forms. With PS_B2B_ENABLE the core form already has company and siret.
+     * The account type choice is offered on the registration form when only company accounts are verified.
+     */
+    private function offersAccountTypes(): bool
+    {
+        return $this->isVerificationEnabled() && $this->isBusinessOnly();
+    }
+
+    private function onRegistration(): bool
+    {
+        $controller = $this->context->controller;
+
+        return $controller instanceof FrontController && ($controller->php_self ?? '') === 'registration';
+    }
+
+    private function currentAccountType(): string
+    {
+        return M4pCustomerVerifyAccountTypes::current($this->context, (string) Tools::getValue(self::FIELD_ACCOUNT_TYPE));
+    }
+
+    /**
+     * Adds the account type choice to the registration form only; checkout and the identity page keep their forms.
+     * Company name and tax number are required for a company account. With PS_B2B_ENABLE the core form has them
+     * already, otherwise the module adds them, so they are never doubled.
+     *
+     * @param array{fields: FormField[]} $params
      *
      * @return FormField[]
      */
     public function hookAdditionalCustomerFormFields(array $params): array
     {
-        if (!$this->isVerificationEnabled() || !$this->isBusinessOnly()
-            || ($this->context->controller->php_self ?? '') !== 'registration'
-        ) {
+        if (!$this->offersAccountTypes() || !$this->onRegistration()) {
             return [];
         }
 
-        $fields = [
-            (new FormField())
-                ->setName(self::FIELD_BUSINESS)
-                ->setType('radio-buttons')
-                ->setLabel($this->trans('Account type', [], 'Modules.M4pcustomerverify.Shop'))
-                ->addAvailableValue('0', $this->trans('Private person', [], 'Modules.M4pcustomerverify.Shop'))
-                ->addAvailableValue('1', $this->keepsAccountActive()
-                    ? $this->trans('Company (regular prices until the account is approved)', [], 'Modules.M4pcustomerverify.Shop')
-                    : $this->trans('Company', [], 'Modules.M4pcustomerverify.Shop'))
-                ->setValue(Tools::getValue(self::FIELD_BUSINESS) ? '1' : '0'),
-        ];
+        $type = $this->currentAccountType();
+        $idLang = (int) $this->context->language->id;
+        $choice = (new FormField())
+            ->setName(self::FIELD_ACCOUNT_TYPE)
+            ->setValue($type)
+            ->setLabel(M4pCustomerVerifyAccountTypes::text('LEGEND', $idLang));
+        $offered = M4pCustomerVerifyAccountTypes::offered();
+        if (count($offered) > 1) {
+            $choice->setType('radio-buttons')->setRequired(true);
+            foreach (M4pCustomerVerifyAccountTypes::texts($idLang) as $value => $texts) {
+                $choice->addAvailableValue($value, $texts['title']);
+            }
+        } else {
+            $choice->setType('hidden');
+        }
+        $fields = [$choice];
 
-        if (!Configuration::get('PS_B2B_ENABLE')) {
-            $fields[] = (new FormField())
-                ->setName(self::FIELD_COMPANY)
-                ->setType('text')
-                ->setMaxLength(255)
-                ->setLabel($this->trans('Company name', [], 'Modules.M4pcustomerverify.Shop'));
-            $fields[] = (new FormField())
-                ->setName(self::FIELD_TAX_NUMBER)
-                ->setType('text')
-                ->setMaxLength(32)
-                ->setLabel($this->trans('NIP or EU VAT number', [], 'Modules.M4pcustomerverify.Shop'));
+        $coreFields = $params['fields'] ?? [];
+        $this->companyFields = [];
+        foreach ([self::FIELD_COMPANY => 255, self::FIELD_TAX_NUMBER => 32] as $name => $maxLength) {
+            $field = $coreFields[$name] ?? null;
+            if (!$field instanceof FormField) {
+                $field = (new FormField())->setName($name)->setType('text')->setMaxLength($maxLength)->setLabel(
+                    $name === self::FIELD_COMPANY
+                        ? $this->trans('Company name', [], 'Modules.M4pcustomerverify.Shop')
+                        : $this->trans('NIP or EU VAT number', [], 'Modules.M4pcustomerverify.Shop')
+                );
+                $fields[] = $field;
+            }
+            $field->setRequired($type === M4pCustomerVerifyAccountTypes::COMPANY);
+            if (method_exists($field, 'setAttr')) {
+                $field->setAttr(['data-required-message' => $name === self::FIELD_COMPANY
+                    ? $this->trans('Enter the company name', [], 'Modules.M4pcustomerverify.Shop')
+                    : $this->trans('Enter the company NIP', [], 'Modules.M4pcustomerverify.Shop'), ]);
+            }
+            $this->companyFields[$name] = $field;
         }
 
         return $fields;
     }
 
     /**
-     * Company name and tax number are required only for a company account; a private account drops them.
-     * A Polish NIP is checked by its checksum, an EU VAT number in VIES (an unavailable VIES does not block).
+     * Checks the company fields of a company account: allowed characters of the name, the tax number (a Polish NIP by its
+     * checksum and, when enabled, in GUS; an EU VAT number in VIES). A private account drops them. Empty fields are
+     * reported by the core as required fields. The core passes only the module's own fields, so the core company fields
+     * are the ones kept while the form was built.
+     *
+     * @param array{fields: FormField[]} $params
      *
      * @return FormField[]
      */
     public function hookValidateCustomerFormFields(array $params): array
     {
-        $fields = [];
+        $own = [];
         foreach ($params['fields'] ?? [] as $field) {
             if ($field instanceof FormField) {
-                $fields[$field->getName()] = $field;
+                $own[$field->getName()] = $field;
             }
         }
-        if (!isset($fields[self::FIELD_COMPANY], $fields[self::FIELD_TAX_NUMBER])) {
+        $choice = $own[self::FIELD_ACCOUNT_TYPE] ?? null;
+        if (!$choice || !isset($this->companyFields[self::FIELD_COMPANY], $this->companyFields[self::FIELD_TAX_NUMBER])) {
             return $params['fields'] ?? [];
         }
+        if (!in_array((string) $choice->getValue(), M4pCustomerVerifyAccountTypes::offered(), true)) {
+            $choice->addError($this->trans('Choose who the account is for', [], 'Modules.M4pcustomerverify.Shop'));
+        }
 
-        $company = $fields[self::FIELD_COMPANY];
-        $taxNumber = $fields[self::FIELD_TAX_NUMBER];
-        if (!isset($fields[self::FIELD_BUSINESS]) || !$fields[self::FIELD_BUSINESS]->getValue()) {
+        $company = $this->companyFields[self::FIELD_COMPANY];
+        $taxNumber = $this->companyFields[self::FIELD_TAX_NUMBER];
+        if ($this->currentAccountType() !== M4pCustomerVerifyAccountTypes::COMPANY) {
             $company->setValue('');
             $taxNumber->setValue('');
 
@@ -203,13 +253,14 @@ class M4p_CustomerVerify extends Module
 
         $name = trim((string) $company->getValue());
         $company->setValue($name);
-        if ($name === '') {
-            $company->addError($this->trans('Enter the company name.', [], 'Modules.M4pcustomerverify.Shop'));
-        } elseif (!Validate::isGenericName($name)) {
+        if ($name !== '' && !Validate::isGenericName($name)) {
             $company->addError($this->trans('The company name contains characters that are not allowed.', [], 'Modules.M4pcustomerverify.Shop'));
         }
 
         $number = strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', (string) $taxNumber->getValue()));
+        if ($number === '') {
+            return $params['fields'];
+        }
         $error = $this->taxNumberError($number);
         if ($error !== '') {
             $taxNumber->addError($error);
@@ -225,13 +276,15 @@ class M4p_CustomerVerify extends Module
      */
     private function taxNumberError(string $number): string
     {
-        if ($number === '') {
-            return $this->trans('Enter the NIP or the EU VAT number of the company.', [], 'Modules.M4pcustomerverify.Shop');
-        }
         if (preg_match('/^(PL)?\d+$/', $number)) {
-            return self::isValidNip((string) preg_replace('/^PL/', '', $number))
-                ? ''
-                : $this->trans('This NIP is not valid. Check the digits.', [], 'Modules.M4pcustomerverify.Shop');
+            $nip = (string) preg_replace('/^PL/', '', $number);
+            if (!self::isValidNip($nip)) {
+                return $this->trans('This NIP is invalid – check the digits', [], 'Modules.M4pcustomerverify.Shop');
+            }
+
+            return $this->gusStatus($nip) === 'not_found'
+                ? $this->trans('We did not find a company with this NIP in GUS. Check the number', [], 'Modules.M4pcustomerverify.Shop')
+                : '';
         }
         if (!preg_match('/^([A-Z]{2})[A-Z0-9]{2,13}$/', $number, $match)) {
             return $this->trans('Enter a 10-digit NIP or an EU VAT number with the country code, e.g. DE123456789.', [], 'Modules.M4pcustomerverify.Shop');
@@ -252,6 +305,24 @@ class M4p_CustomerVerify extends Module
     }
 
     /**
+     * @return string|null lookup status of m4p_getfromgus ('found', 'not_found'…), null when the check is off,
+     *                     the module is disabled or it does not search the production register
+     */
+    private function gusStatus(string $nip): ?string
+    {
+        $lookup = _PS_MODULE_DIR_ . 'm4p_getfromgus/classes/M4pGetFromGusLookup.php';
+        if (!Configuration::get(M4pCustomerVerifyAccountTypes::CFG_GUS_CHECK) || !Module::isEnabled('m4p_getfromgus') || !is_file($lookup)) {
+            return null;
+        }
+        require_once $lookup;
+        if (!M4pGetFromGusLookup::searchesRealCompanies()) {
+            return null;
+        }
+
+        return M4pGetFromGusLookup::find($nip)['status'];
+    }
+
+    /**
      * Polish NIP: ten digits, the last one is the weighted checksum of the first nine.
      */
     public static function isValidNip(string $nip): bool
@@ -264,7 +335,7 @@ class M4p_CustomerVerify extends Module
             $sum += $weight * (int) $nip[$i];
         }
 
-        return $sum % 11 === (int) $nip[9];
+        return $sum % 11 !== 10 && $sum % 11 === (int) $nip[9];
     }
 
     public function hookActionCustomerAccountAdd(array $params): void
@@ -279,10 +350,20 @@ class M4p_CustomerVerify extends Module
             return;
         }
 
-        $isBusiness = ($this->context->controller->php_self ?? '') === 'registration'
-            && (bool) Tools::getValue(self::FIELD_BUSINESS);
-        if ($this->isBusinessOnly() && !$isBusiness) {
-            return;
+        if ($this->isBusinessOnly()) {
+            if (!$this->offersAccountTypes() || !$this->onRegistration()) {
+                return;
+            }
+            if ($this->currentAccountType() !== M4pCustomerVerifyAccountTypes::COMPANY) {
+                $customer->company = '';
+                $customer->siret = '';
+                M4pCustomerVerifyAccountTypes::assignGroup($customer, (int) Configuration::get(M4pCustomerVerifyAccountTypes::CFG_PRIVATE_GROUP));
+                $this->addNotice((int) $customer->id, self::NOTICE_PRIVATE);
+
+                return;
+            }
+            $customer->id_gender = 0;
+            M4pCustomerVerifyAccountTypes::assignGroup($customer, (int) Configuration::get(M4pCustomerVerifyAccountTypes::CFG_COMPANY_GROUP));
         }
 
         if (!$this->keepsAccountActive()) {
@@ -339,6 +420,11 @@ class M4p_CustomerVerify extends Module
      */
     public function hookActionFrontControllerSetMedia(): void
     {
+        if ($this->offersAccountTypes() && $this->onRegistration()) {
+            $this->registerAccountTypeAssets();
+
+            return;
+        }
         if (!$this->isVerificationEnabled() || ($this->context->controller->php_self ?? '') !== 'index') {
             return;
         }
@@ -349,6 +435,27 @@ class M4p_CustomerVerify extends Module
             'modules/' . $this->name . '/views/js/notice.js',
             ['position' => 'bottom', 'priority' => 200, 'attributes' => 'defer', 'version' => (string) filemtime(__DIR__ . '/views/js/notice.js')]
         );
+    }
+
+    /**
+     * Registration script that shows the fields of the chosen type, and the texts of each type for the theme
+     * (Smarty $m4p_account_type and JS m4pAccountType).
+     */
+    private function registerAccountTypeAssets(): void
+    {
+        $this->context->controller->registerJavascript(
+            'm4p-cv-registration',
+            'modules/' . $this->name . '/views/js/registration.js',
+            ['position' => 'bottom', 'priority' => 190, 'attributes' => 'defer', 'version' => (string) filemtime(__DIR__ . '/views/js/registration.js')]
+        );
+        $state = [
+            'field' => self::FIELD_ACCOUNT_TYPE,
+            'current' => $this->currentAccountType(),
+            'legend' => M4pCustomerVerifyAccountTypes::text('LEGEND', (int) $this->context->language->id),
+            'types' => M4pCustomerVerifyAccountTypes::texts((int) $this->context->language->id),
+        ];
+        Media::addJsDef(['m4pAccountType' => $state]);
+        $this->context->smarty->assign('m4p_account_type', $state);
     }
 
     private function addNotice(int $idCustomer, string $notice): void
@@ -365,9 +472,9 @@ class M4p_CustomerVerify extends Module
     }
 
     /**
-     * Returns the customer's notices as texts and removes them, so each one is shown once.
+     * Returns the customer's notices (title and sentence set in the back office) and removes them, so each one is shown once.
      *
-     * @return string[]
+     * @return array<int, array{title: string, text: string}>
      */
     public function takeNotices(int $idCustomer): array
     {
@@ -379,32 +486,51 @@ class M4p_CustomerVerify extends Module
         }
         Db::getInstance()->delete('m4p_customerverify_notice', '`id_customer` = ' . $idCustomer);
 
-        $texts = [];
+        $suffixes = [self::NOTICE_REQUEST => 'REQUEST', self::NOTICE_PRICE_LIST => 'APPROVED', self::NOTICE_PRIVATE => 'PRIVATE'];
+        $customer = new Customer($idCustomer);
+        $notices = [];
         foreach ($codes as $code) {
-            if ($code === self::NOTICE_REQUEST) {
-                $texts[] = $this->trans(
-                    'Your account is active. We have received your company account request – once it is approved, you will get an e-mail and see company prices.',
-                    [],
-                    'Modules.M4pcustomerverify.Shop'
-                );
-            } elseif ($code === self::NOTICE_PRICE_LIST) {
-                $texts[] = $this->trans('Your company account has been approved and its price list updated.', [], 'Modules.M4pcustomerverify.Shop');
+            if (isset($suffixes[$code])) {
+                $notices[] = M4pCustomerVerifyAccountTypes::notice($suffixes[$code], $customer, (int) $this->context->language->id);
             }
         }
 
-        return $texts;
+        return $notices;
     }
 
     public function hookActionObjectCustomerUpdateBefore(array $params): void
     {
         $customer = $params['object'] ?? null;
-        if (!$customer instanceof Customer || !(int) $customer->id || !$this->isPending((int) $customer->id)) {
+        if (!$customer instanceof Customer || !(int) $customer->id) {
+            return;
+        }
+        $this->keepCompanyIdentity($customer);
+        if (!$this->isPending((int) $customer->id)) {
             return;
         }
 
         $this->wasInactive[(int) $customer->id] = !(bool) Db::getInstance()->getValue(
             'SELECT `active` FROM `' . _DB_PREFIX_ . 'customer` WHERE `id_customer` = ' . (int) $customer->id
         );
+    }
+
+    /**
+     * A company account keeps its name and tax ID when it is saved in the shop (account details, checkout): only the back
+     * office changes them, so the values come back from the database whatever the form sent.
+     */
+    private function keepCompanyIdentity(Customer $customer): void
+    {
+        if (!$this->context->controller instanceof FrontController) {
+            return;
+        }
+        $stored = Db::getInstance()->getRow(
+            'SELECT `company`, `siret` FROM `' . _DB_PREFIX_ . 'customer` WHERE `id_customer` = ' . (int) $customer->id
+        );
+        if (!$stored || (trim((string) $stored['company']) === '' && trim((string) $stored['siret']) === '')) {
+            return;
+        }
+        $customer->company = (string) $stored['company'];
+        $customer->siret = (string) $stored['siret'];
     }
 
     /**
@@ -632,9 +758,17 @@ class M4p_CustomerVerify extends Module
 
         if (Tools::isSubmit('submitM4pCv')) {
             $email = trim((string) Tools::getValue(self::CFG_ADMIN_EMAIL));
+            $groupIds = array_keys($this->getApprovalGroups());
+            $registrationGroups = [
+                (int) Tools::getValue(M4pCustomerVerifyAccountTypes::CFG_COMPANY_GROUP),
+                (int) Tools::getValue(M4pCustomerVerifyAccountTypes::CFG_PRIVATE_GROUP),
+            ];
             if ($email !== '' && !Validate::isEmail($email)) {
                 $output .= $this->displayError($this->trans('That e-mail address is not valid, so nothing was saved.', [], 'Modules.M4pcustomerverify.Admin'));
+            } elseif (array_diff(array_filter($registrationGroups), $groupIds)) {
+                $output .= $this->displayError($this->trans('Choose the registration groups from the list.', [], 'Modules.M4pcustomerverify.Admin'));
             } else {
+                $this->saveAccountTypeSettings();
                 Configuration::updateValue(self::CFG_ENABLED, (int) (bool) Tools::getValue(self::CFG_ENABLED));
                 Configuration::updateValue(self::CFG_BUSINESS_ONLY, (int) (bool) Tools::getValue(self::CFG_BUSINESS_ONLY));
                 Configuration::updateValue(self::CFG_GROUP, (int) Tools::getValue(self::CFG_GROUP));
@@ -691,7 +825,7 @@ class M4p_CustomerVerify extends Module
                         'is_bool' => true,
                         'values' => $switchValues,
                         'desc' => $this->trans(
-                            'On: the customer can sign in and shop right after registering, with the default customer group. Approval only changes the group. Off: the account stays inactive until approved.',
+                            'On: the customer can sign in and shop right after registering, with the group of a company account until approval. Approval only changes the group. Off: the account stays inactive until approved.',
                             [],
                             'Modules.M4pcustomerverify.Admin'
                         ),
@@ -735,6 +869,9 @@ class M4p_CustomerVerify extends Module
         ];
 
         $helper = new HelperForm();
+        $helper->default_form_language = (int) Configuration::get('PS_LANG_DEFAULT');
+        $helper->allow_employee_form_lang = (int) Configuration::get('PS_BO_ALLOW_EMPLOYEE_FORM_LANG');
+        $helper->languages = $this->context->controller->getLanguages();
         $helper->module = $this;
         $helper->name_controller = $this->name;
         $helper->token = Tools::getAdminTokenLite('AdminModules');
@@ -748,7 +885,125 @@ class M4p_CustomerVerify extends Module
             self::CFG_KEEP_ACTIVE => (int) Configuration::get(self::CFG_KEEP_ACTIVE),
             self::CFG_ADMIN_EMAIL => (string) Configuration::get(self::CFG_ADMIN_EMAIL),
         ];
+        foreach (M4pCustomerVerifyAccountTypes::settingKeys() as $key) {
+            $helper->fields_value[$key] = Configuration::get($key);
+        }
+        foreach (array_keys(M4pCustomerVerifyAccountTypes::textDefaults()) as $suffix) {
+            $key = M4pCustomerVerifyAccountTypes::textKey($suffix);
+            foreach (Language::getLanguages(false) as $lang) {
+                $helper->fields_value[$key][(int) $lang['id_lang']] = Configuration::get($key, (int) $lang['id_lang']);
+            }
+        }
 
-        return $output . $helper->generateForm([$fields_form]);
+        return $output . $helper->generateForm([$fields_form, $this->accountTypeForm($switchValues), $this->accountTypeTextsForm()]);
+    }
+
+    private function saveAccountTypeSettings(): void
+    {
+        $types = (string) Tools::getValue(M4pCustomerVerifyAccountTypes::CFG_TYPES);
+        $default = (string) Tools::getValue(M4pCustomerVerifyAccountTypes::CFG_DEFAULT);
+        $single = [M4pCustomerVerifyAccountTypes::COMPANY, M4pCustomerVerifyAccountTypes::PRIVATE];
+        Configuration::updateValue(M4pCustomerVerifyAccountTypes::CFG_TYPES, in_array($types, $single, true) ? $types : M4pCustomerVerifyAccountTypes::BOTH);
+        Configuration::updateValue(M4pCustomerVerifyAccountTypes::CFG_DEFAULT, in_array($default, $single, true) ? $default : M4pCustomerVerifyAccountTypes::BY_SHOP);
+        Configuration::updateValue(M4pCustomerVerifyAccountTypes::CFG_COMPANY_GROUP, (int) Tools::getValue(M4pCustomerVerifyAccountTypes::CFG_COMPANY_GROUP));
+        Configuration::updateValue(M4pCustomerVerifyAccountTypes::CFG_PRIVATE_GROUP, (int) Tools::getValue(M4pCustomerVerifyAccountTypes::CFG_PRIVATE_GROUP));
+        Configuration::updateValue(M4pCustomerVerifyAccountTypes::CFG_GUS_CHECK, (int) (bool) Tools::getValue(M4pCustomerVerifyAccountTypes::CFG_GUS_CHECK));
+
+        foreach (array_keys(M4pCustomerVerifyAccountTypes::textDefaults()) as $suffix) {
+            $key = M4pCustomerVerifyAccountTypes::textKey($suffix);
+            $values = [];
+            foreach (Language::getLanguages(false) as $lang) {
+                $values[(int) $lang['id_lang']] = trim(strip_tags((string) Tools::getValue($key . '_' . $lang['id_lang'])));
+            }
+            Configuration::updateValue($key, $values);
+        }
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $switchValues
+     *
+     * @return array<string, mixed>
+     */
+    private function accountTypeForm(array $switchValues): array
+    {
+        $select = function (string $name, string $label, array $query, string $desc = ''): array {
+            return ['type' => 'select', 'label' => $label, 'name' => $name, 'desc' => $desc, 'options' => ['query' => $query, 'id' => 'id', 'name' => 'name']];
+        };
+        $groups = [['id' => 0, 'name' => $this->trans('Default customer group of the shop', [], 'Modules.M4pcustomerverify.Admin')]];
+        foreach ($this->getApprovalGroups() as $id => $name) {
+            $groups[] = ['id' => $id, 'name' => $name];
+        }
+
+        return [
+            'form' => [
+                'legend' => ['title' => $this->trans('Account type on the registration form', [], 'Modules.M4pcustomerverify.Admin'), 'icon' => 'icon-user'],
+                'description' => $this->trans('Used when "Only company accounts" is on. A private account works right away and is not queued.', [], 'Modules.M4pcustomerverify.Admin'),
+                'input' => [
+                    $select(M4pCustomerVerifyAccountTypes::CFG_TYPES, $this->trans('Accounts customers can create', [], 'Modules.M4pcustomerverify.Admin'), [
+                        ['id' => M4pCustomerVerifyAccountTypes::BOTH, 'name' => $this->trans('Company and private – the customer chooses', [], 'Modules.M4pcustomerverify.Admin')],
+                        ['id' => M4pCustomerVerifyAccountTypes::COMPANY, 'name' => $this->trans('Company only', [], 'Modules.M4pcustomerverify.Admin')],
+                        ['id' => M4pCustomerVerifyAccountTypes::PRIVATE, 'name' => $this->trans('Private only', [], 'Modules.M4pcustomerverify.Admin')],
+                    ]),
+                    $select(M4pCustomerVerifyAccountTypes::CFG_DEFAULT, $this->trans('Selected when the form opens', [], 'Modules.M4pcustomerverify.Admin'), [
+                        ['id' => M4pCustomerVerifyAccountTypes::BY_SHOP, 'name' => $this->trans('By the sales model (M4P – Shared settings)', [], 'Modules.M4pcustomerverify.Admin')],
+                        ['id' => M4pCustomerVerifyAccountTypes::COMPANY, 'name' => $this->trans('Company', [], 'Modules.M4pcustomerverify.Admin')],
+                        ['id' => M4pCustomerVerifyAccountTypes::PRIVATE, 'name' => $this->trans('Private person', [], 'Modules.M4pcustomerverify.Admin')],
+                    ]),
+                    $select(
+                        M4pCustomerVerifyAccountTypes::CFG_COMPANY_GROUP,
+                        $this->trans('Group of a company account until approval', [], 'Modules.M4pcustomerverify.Admin'),
+                        $groups,
+                        $this->trans('Prices the company sees before approval. Approval sets the "Group after approval". Net or gross prices follow the group setting in Customers > Groups.', [], 'Modules.M4pcustomerverify.Admin')
+                    ),
+                    $select(M4pCustomerVerifyAccountTypes::CFG_PRIVATE_GROUP, $this->trans('Group of private accounts', [], 'Modules.M4pcustomerverify.Admin'), $groups),
+                    [
+                        'type' => 'switch',
+                        'label' => $this->trans('Accept only companies registered in GUS', [], 'Modules.M4pcustomerverify.Admin'),
+                        'name' => M4pCustomerVerifyAccountTypes::CFG_GUS_CHECK,
+                        'is_bool' => true,
+                        'values' => $switchValues,
+                        'desc' => $this->trans('Works when the "GUS company lookup" module is enabled with a key for the production database. When GUS does not respond, the account is created.', [], 'Modules.M4pcustomerverify.Admin'),
+                    ],
+                ],
+                'submit' => ['title' => $this->trans('Save', [], 'Modules.M4pcustomerverify.Admin'), 'name' => 'submitM4pCv'],
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function accountTypeTextsForm(): array
+    {
+        $labels = [
+            'LEGEND' => $this->trans('Question above the choice', [], 'Modules.M4pcustomerverify.Admin'),
+            'COMPANY_TITLE' => $this->trans('Company – name of the option', [], 'Modules.M4pcustomerverify.Admin'),
+            'COMPANY_TEXT' => $this->trans('Company – line under the name', [], 'Modules.M4pcustomerverify.Admin'),
+            'COMPANY_EMAIL_NOTE' => $this->trans('Company – hint under the e-mail', [], 'Modules.M4pcustomerverify.Admin'),
+            'COMPANY_SUBMIT' => $this->trans('Company – button', [], 'Modules.M4pcustomerverify.Admin'),
+            'PRIVATE_TITLE' => $this->trans('Private – name of the option', [], 'Modules.M4pcustomerverify.Admin'),
+            'PRIVATE_TEXT' => $this->trans('Private – line under the name', [], 'Modules.M4pcustomerverify.Admin'),
+            'PRIVATE_EMAIL_NOTE' => $this->trans('Private – hint under the e-mail', [], 'Modules.M4pcustomerverify.Admin'),
+            'PRIVATE_SUBMIT' => $this->trans('Private – button', [], 'Modules.M4pcustomerverify.Admin'),
+            'NOTICE_REQUEST_TITLE' => $this->trans('After a company registers – title', [], 'Modules.M4pcustomerverify.Admin'),
+            'NOTICE_REQUEST_TEXT' => $this->trans('After a company registers – sentence', [], 'Modules.M4pcustomerverify.Admin'),
+            'NOTICE_APPROVED_TITLE' => $this->trans('After approval – title', [], 'Modules.M4pcustomerverify.Admin'),
+            'NOTICE_APPROVED_TEXT' => $this->trans('After approval – sentence', [], 'Modules.M4pcustomerverify.Admin'),
+            'NOTICE_PRIVATE_TITLE' => $this->trans('After a private person registers – title', [], 'Modules.M4pcustomerverify.Admin'),
+            'NOTICE_PRIVATE_TEXT' => $this->trans('After a private person registers – sentence', [], 'Modules.M4pcustomerverify.Admin'),
+        ];
+        $inputs = [];
+        foreach ($labels as $suffix => $label) {
+            $inputs[] = ['type' => 'text', 'label' => $label, 'name' => M4pCustomerVerifyAccountTypes::textKey($suffix), 'lang' => true];
+        }
+
+        return [
+            'form' => [
+                'legend' => ['title' => $this->trans('Texts of the account type choice and notices', [], 'Modules.M4pcustomerverify.Admin'), 'icon' => 'icon-font'],
+                'description' => $this->trans('The notices are shown once at the top of the home page. In them {company}, {nip} and {email} are replaced with the customer\'s company name, NIP and e-mail.', [], 'Modules.M4pcustomerverify.Admin'),
+                'input' => $inputs,
+                'submit' => ['title' => $this->trans('Save', [], 'Modules.M4pcustomerverify.Admin'), 'name' => 'submitM4pCv'],
+            ],
+        ];
     }
 }

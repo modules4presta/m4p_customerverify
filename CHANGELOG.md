@@ -5,6 +5,42 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-12-04
+
+### Added
+
+- "Who is the account for?" on the registration form with texts set per language in the back office (question, name and
+  line of each type, hint under the e-mail, button), the offered types and the type selected when the form opens
+  (company, private person, or by the sales model of `m4p_core`).
+- Customer groups at registration: "Group of private accounts" for private accounts (created as "Retail customer" with
+  prices including tax when none is set) and "Group of a company account until approval".
+- "Accept only companies registered in GUS": with `m4p_getfromgus` enabled and a production key, a NIP that GUS does not
+  know is rejected on submit.
+- Registration script `views/js/registration.js` showing the fields of the chosen type, with `data-m4p-account-type-*`
+  marks and the `$m4p_account_type` Smarty variable for themes.
+- One-time home page notice after a private person registers.
+- Title and sentence of each home page notice (after a company registers, after approval, after a private person
+  registers) set per language in the back office, with `{company}`, `{nip}` (10 digits shown as `XXX XXX XX XX`) and
+  `{email}` replaced with the customer's data.
+
+### Changed
+
+- The account type field is `account_type` with the values `company` and `private`.
+- Company name and NIP are required for a company account only; with B2B mode the core fields are used, so they are
+  never doubled. Empty fields get the core required error with the module's texts "Enter the company name" and
+  "Enter the company NIP"; an invalid NIP reads "This NIP is invalid – check the digits".
+- A private account is not queued, drops company name and NIP and keeps the social title; a company account has no
+  social title.
+- A company account keeps its company name and tax ID when the customer saves the account in the shop; only the back
+  office changes them.
+- The notices are message components: `alert alert-success m4p-msg m4p-msg--success m4p-cv-notice` with a title, a
+  sentence and the theme's `#i-circle-check` icon when the theme sprite has it.
+
+### Upgrade
+
+- `upgrade/upgrade-1.4.0.php` writes the account type settings and texts that are not set yet and registers the
+  `additionalCustomerFormFields` and `validateCustomerFormFields` hooks. It adds no table and keeps saved settings.
+
 ## [1.3.0] - 2026-11-17
 
 ### Added
