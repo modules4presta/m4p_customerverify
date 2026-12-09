@@ -2,7 +2,7 @@
 <module>
     <name>m4p_customerverify</name>
     <displayName><![CDATA[Weryfikacja konta klienta]]></displayName>
-    <version><![CDATA[2.0.0]]></version>
+    <version><![CDATA[2.0.1]]></version>
     <description><![CDATA[Nowe konta pozostają nieaktywne do czasu zatwierdzenia przez administratora, a obie strony dostają e-mail.]]></description>
     <author><![CDATA[Modules4Presta]]></author>
     <tab><![CDATA[administration]]></tab>
