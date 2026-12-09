@@ -32,6 +32,9 @@ class M4p_CustomerVerify extends Module
     public const NOTICE_PRIVATE = 'private';
     public const ADMIN_CONTROLLER = 'AdminM4pCustomerVerify';
 
+    /** Name of the back office menu entry per language ISO code. */
+    public const TAB_NAMES = ['en' => 'Accounts to approve', 'pl' => 'Konta do akceptacji'];
+
     /** @var array<int, bool> customer id => account was inactive before the update being saved */
     private $wasInactive = [];
 
@@ -42,7 +45,7 @@ class M4p_CustomerVerify extends Module
     {
         $this->name = 'm4p_customerverify';
         $this->tab = 'administration';
-        $this->version = '2.0.0';
+        $this->version = '2.0.1';
         $this->author = 'Modules4Presta';
         $this->need_instance = 0;
         $this->bootstrap = true;
@@ -51,7 +54,7 @@ class M4p_CustomerVerify extends Module
             [
                 'class_name' => self::ADMIN_CONTROLLER,
                 'parent_class_name' => 'AdminParentCustomer',
-                'name' => ['en' => 'Accounts to approve', 'pl' => 'Konta do akceptacji'],
+                'name' => self::TAB_NAMES,
                 'visible' => true,
             ],
         ];
@@ -72,6 +75,7 @@ class M4p_CustomerVerify extends Module
         Configuration::updateValue(self::CFG_KEEP_ACTIVE, 0);
 
         return parent::install()
+            && $this->syncTabNames()
             && M4pCustomerVerifyAccountTypes::installSettings()
             && $this->installDb()
             && $this->registerHook('actionCustomerAccountAdd')
@@ -80,6 +84,23 @@ class M4p_CustomerVerify extends Module
             && $this->registerHook('additionalCustomerFormFields')
             && $this->registerHook('validateCustomerFormFields')
             && $this->registerHook('actionFrontControllerSetMedia');
+    }
+
+    /**
+     * Names the back office menu entry in every installed language: Polish for Polish, English for the others.
+     */
+    public function syncTabNames(): bool
+    {
+        $idTab = (int) Tab::getIdFromClassName(self::ADMIN_CONTROLLER);
+        if (!$idTab) {
+            return true;
+        }
+        $tab = new Tab($idTab);
+        foreach (Language::getLanguages(false) as $language) {
+            $tab->name[(int) $language['id_lang']] = self::TAB_NAMES[$language['iso_code']] ?? self::TAB_NAMES['en'];
+        }
+
+        return (bool) $tab->save();
     }
 
     public function uninstall(): bool
